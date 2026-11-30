@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 
 import chess
@@ -8,83 +9,247 @@ from chess_logic.evaluator import CustomEvaluator
 from chess_engine.stockfish_engine import StockfishAnalyzer
 
 
-project_root = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-image_path = (
-    project_root
-    / "tests"
-    / "assets"
-    / "chessboard_red2k.jpg"
-)
+DEFAULT_IMAGE_PATH = PROJECT_ROOT / "tests" / "assets" / "chessboard_red2k.jpg"
+DEFAULT_PIECE_MODEL_PATH = PROJECT_ROOT / "models" / "piece_detector" / "best.pt"
+DEFAULT_CORNER_MODEL_PATH = PROJECT_ROOT / "models" / "corner_detector" / "best.pt"
+DEFAULT_STOCKFISH_PATH = PROJECT_ROOT / "engine" / "stockfish.exe"
 
-piece_model_path = (
-    project_root
-    / "models"
-    / "piece_detector"
-    / "best.pt"
-)
 
-corner_model_path = (
-    project_root
-    / "models"
-    / "corner_detector"
-    / "best.pt"
-)
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Chess position recognition and analysis."
+    )
 
-stockfish_path = (
-    project_root
-    / "engine"
-    / "stockfish.exe"
-)
+    parser.add_argument(
+        "--image",
+        type=Path,
+        default=DEFAULT_IMAGE_PATH,
+        help="Path to the input chessboard image."
+    )
+
+    parser.add_argument(
+        "--color",
+        choices=["w", "b"],
+        default="w",
+        help="Side to move: w for white, b for black."
+    )
+
+    parser.add_argument(
+        "--piece-model",
+        type=Path,
+        default=DEFAULT_PIECE_MODEL_PATH,
+        help="Path to the chess piece detector model."
+    )
+
+    parser.add_argument(
+        "--corner-model",
+        type=Path,
+        default=DEFAULT_CORNER_MODEL_PATH,
+        help="Path to the chessboard corner detector model."
+    )
+
+    parser.add_argument(
+        "--stockfish",
+        type=Path,
+        default=DEFAULT_STOCKFISH_PATH,
+        help="Path to the Stockfish executable."
+    )
+
+    parser.add_argument(
+        "--depth",
+        type=int,
+        default=15,
+        help="Stockfish search depth."
+    )
+
+    parser.add_argument(
+        "--skip-stockfish",
+        action="store_true",
+        help="Skip Stockfish analysis and run only the custom analyzer."
+    )
+
+    return parser.parse_args()
+
+
+def resolve_path(path):
+    if path.is_absolute():
+        return path
+
+    return PROJECT_ROOT / path
 
 
 def print_board(board):
     for row in board:
         print(
             " ".join(
-                square
-                if square is not None
-                else "."
+                square if square is not None else "."
                 for square in row
             )
         )
 
 
-def uci_line_to_san(
-    fen,
-    line
-):
+def uci_line_to_san(fen, line):
     board = chess.Board(fen)
-
     san_line = []
 
     for uci_move in line:
-        move = chess.Move.from_uci(
-            uci_move
-        )
+        move = chess.Move.from_uci(uci_move)
 
         if move not in board.legal_moves:
             break
 
-        san_line.append(
-            board.san(move)
-        )
-
+        san_line.append(board.san(move))
         board.push(move)
 
     return san_line
 
 
+def print_custom_analysis(fen, analysis):
+    print()
+    print("=" * 60)
+    print("CUSTOM ENGINE ANALYSIS")
+    print("=" * 60)
+
+    print(f"Material: {analysis['material']}")
+    print(f"Position: {analysis['position']}")
+    print(f"Mobility: {analysis['mobility']}")
+    print(f"Pawn structure: {analysis['pawn_structure']}")
+    print(f"King safety: {analysis['king_safety']}")
+    print(f"Strategic: {analysis['strategic']}")
+
+    print()
+    print(f"Static evaluation: {analysis['total'] / 100:+.2f}")
+    print(f"Best move (UCI): {analysis['best_move']}")
+
+    if analysis["search_evaluation"] is not None:
+        print(
+            f"Search evaluation: "
+            f"{analysis['search_evaluation'] / 100:+.2f}"
+        )
+
+    if analysis["best_line"]:
+        san_line = uci_line_to_san(
+            fen,
+            analysis["best_line"]
+        )
+
+        print(
+            f"Best line (UCI): "
+            f"{' '.join(analysis['best_line'])}"
+        )
+
+        print(
+            f"Best line (SAN): "
+            f"{' '.join(san_line)}"
+        )
+
+
+def print_stockfish_analysis(fen, analysis):
+    print()
+    print("=" * 60)
+    print("STOCKFISH ANALYSIS")
+    print("=" * 60)
+
+    if analysis["mate"] is not None:
+        print(
+            f"Evaluation: "
+            f"Mate in {analysis['mate']}"
+        )
+
+    elif analysis["score"] is not None:
+        print(
+            f"Evaluation: "
+            f"{analysis['score'] / 100:+.2f}"
+        )
+
+    print(f"Depth: {analysis['depth']}")
+    print(f"Best move (UCI): {analysis['best_move']}")
+
+    if analysis["best_line"]:
+        san_line = uci_line_to_san(
+            fen,
+            analysis["best_line"]
+        )
+
+        print(
+            f"Best line (UCI): "
+            f"{' '.join(analysis['best_line'])}"
+        )
+
+        print(
+            f"Best line (SAN): "
+            f"{' '.join(san_line)}"
+        )
+
+
+def print_comparison(custom_analysis, stockfish_analysis):
+    print()
+    print("=" * 60)
+    print("COMPARISON")
+    print("=" * 60)
+
+    custom_move = custom_analysis["best_move"]
+    stockfish_move = stockfish_analysis["best_move"]
+
+    print(f"Custom best move: {custom_move}")
+    print(f"Stockfish best move: {stockfish_move}")
+    print(f"Same best move: {custom_move == stockfish_move}")
+
+    if (
+        custom_analysis["search_evaluation"] is not None
+        and stockfish_analysis["score"] is not None
+    ):
+        print(
+            f"Custom search evaluation: "
+            f"{custom_analysis['search_evaluation'] / 100:+.2f}"
+        )
+
+        print(
+            f"Stockfish evaluation: "
+            f"{stockfish_analysis['score'] / 100:+.2f}"
+        )
+
+
 def main():
-    image = cv2.imread(
-        str(image_path)
-    )
+    args = parse_args()
+
+    image_path = resolve_path(args.image)
+    piece_model_path = resolve_path(args.piece_model)
+    corner_model_path = resolve_path(args.corner_model)
+    stockfish_path = resolve_path(args.stockfish)
+
+    if not image_path.exists():
+        raise FileNotFoundError(
+            f"Image not found: {image_path}"
+        )
+
+    if not piece_model_path.exists():
+        raise FileNotFoundError(
+            f"Piece detector model not found: "
+            f"{piece_model_path}"
+        )
+
+    if not corner_model_path.exists():
+        raise FileNotFoundError(
+            f"Corner detector model not found: "
+            f"{corner_model_path}"
+        )
+
+    image = cv2.imread(str(image_path))
 
     if image is None:
         raise ValueError(
-            f"Could not load image: "
-            f"{image_path}"
+            f"Could not load image: {image_path}"
         )
+
+    print("=" * 60)
+    print("CHESS VISION")
+    print("=" * 60)
+    print(f"Image: {image_path}")
+    print(f"Side to move: {args.color}")
+    print()
 
     pipeline = ChessVisionPipeline(
         piece_model_path=piece_model_path,
@@ -93,7 +258,7 @@ def main():
 
     result = pipeline.recognize(
         image,
-        active_color="w"
+        active_color=args.color
     )
 
     fen = result["fen"]
@@ -102,210 +267,57 @@ def main():
     print("DETECTED POSITION")
     print("=" * 60)
 
-    print_board(
-        result["board"]
-    )
+    print_board(result["board"])
 
     print()
     print("FEN:")
     print(fen)
 
     custom_evaluator = CustomEvaluator()
+    custom_analysis = custom_evaluator.analyze(fen)
 
-    custom_analysis = (
-        custom_evaluator.analyze(
-            fen
-        )
+    print_custom_analysis(
+        fen,
+        custom_analysis
     )
 
-    print()
-    print("=" * 60)
-    print("CUSTOM ENGINE ANALYSIS")
-    print("=" * 60)
+    if args.skip_stockfish:
+        print()
+        print("Stockfish analysis skipped.")
+        return
 
-    print(
-        f"Material: "
-        f"{custom_analysis['material']}"
-    )
-
-    print(
-        f"Position: "
-        f"{custom_analysis['position']}"
-    )
-
-    print(
-        f"Mobility: "
-        f"{custom_analysis['mobility']}"
-    )
-
-    print(
-        f"Pawn structure: "
-        f"{custom_analysis['pawn_structure']}"
-    )
-
-    print(
-        f"King safety: "
-        f"{custom_analysis['king_safety']}"
-    )
-
-    print(
-        f"Strategic: "
-        f"{custom_analysis['strategic']}"
-    )
-
-    print()
-
-    print(
-        f"Static evaluation: "
-        f"{custom_analysis['total'] / 100:+.2f}"
-    )
-
-    print(
-        f"Best move (UCI): "
-        f"{custom_analysis['best_move']}"
-    )
-
-    if (
-        custom_analysis[
-            "search_evaluation"
-        ]
-        is not None
-    ):
+    if not stockfish_path.exists():
+        print()
+        print("=" * 60)
+        print("STOCKFISH NOT FOUND")
+        print("=" * 60)
+        print(f"Expected path: {stockfish_path}")
+        print()
+        print("Custom analysis completed successfully.")
         print(
-            f"Search evaluation: "
-            f"{custom_analysis['search_evaluation'] / 100:+.2f}"
+            "To enable Stockfish analysis, place "
+            "stockfish.exe in the engine directory "
+            "or use --stockfish PATH."
         )
-
-    if custom_analysis["best_line"]:
-        custom_san_line = (
-            uci_line_to_san(
-                fen,
-                custom_analysis[
-                    "best_line"
-                ]
-            )
-        )
-
-        print(
-            f"Best line (UCI): "
-            f"{' '.join(custom_analysis['best_line'])}"
-        )
-
-        print(
-            f"Best line (SAN): "
-            f"{' '.join(custom_san_line)}"
-        )
+        return
 
     stockfish = StockfishAnalyzer(
         engine_path=stockfish_path,
-        depth=15
+        depth=args.depth
     )
 
     try:
-        stockfish_analysis = (
-            stockfish.analyze(
-                fen
-            )
+        stockfish_analysis = stockfish.analyze(fen)
+
+        print_stockfish_analysis(
+            fen,
+            stockfish_analysis
         )
 
-        print()
-        print("=" * 60)
-        print("STOCKFISH ANALYSIS")
-        print("=" * 60)
-
-        if (
-            stockfish_analysis["mate"]
-            is not None
-        ):
-            print(
-                f"Evaluation: "
-                f"Mate in "
-                f"{stockfish_analysis['mate']}"
-            )
-
-        elif (
-            stockfish_analysis["score"]
-            is not None
-        ):
-            print(
-                f"Evaluation: "
-                f"{stockfish_analysis['score'] / 100:+.2f}"
-            )
-
-        print(
-            f"Depth: "
-            f"{stockfish_analysis['depth']}"
+        print_comparison(
+            custom_analysis,
+            stockfish_analysis
         )
-
-        print(
-            f"Best move (UCI): "
-            f"{stockfish_analysis['best_move']}"
-        )
-
-        if stockfish_analysis["best_line"]:
-            stockfish_san_line = (
-                uci_line_to_san(
-                    fen,
-                    stockfish_analysis[
-                        "best_line"
-                    ]
-                )
-            )
-
-            print(
-                f"Best line (UCI): "
-                f"{' '.join(stockfish_analysis['best_line'])}"
-            )
-
-            print(
-                f"Best line (SAN): "
-                f"{' '.join(stockfish_san_line)}"
-            )
-
-        print()
-        print("=" * 60)
-        print("COMPARISON")
-        print("=" * 60)
-
-        same_move = (
-            custom_analysis["best_move"]
-            == stockfish_analysis["best_move"]
-        )
-
-        print(
-            f"Custom best move: "
-            f"{custom_analysis['best_move']}"
-        )
-
-        print(
-            f"Stockfish best move: "
-            f"{stockfish_analysis['best_move']}"
-        )
-
-        print(
-            f"Same best move: "
-            f"{same_move}"
-        )
-
-        if (
-            custom_analysis[
-                "search_evaluation"
-            ]
-            is not None
-            and stockfish_analysis[
-                "score"
-            ]
-            is not None
-        ):
-            print(
-                f"Custom search evaluation: "
-                f"{custom_analysis['search_evaluation'] / 100:+.2f}"
-            )
-
-            print(
-                f"Stockfish evaluation: "
-                f"{stockfish_analysis['score'] / 100:+.2f}"
-            )
 
     finally:
         stockfish.close()

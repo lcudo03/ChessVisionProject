@@ -63,12 +63,3 @@ class ChessVisionPipeline:
             "pieces": piece_detections,
             "perspective_matrix": perspective_matrix
         }
-
-def print_board(board):
-    for row in board:
-        print(
-            " ".join(
-                square if square is not None else "."
-                for square in row
-            )
-        )
