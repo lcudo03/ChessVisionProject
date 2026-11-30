@@ -43,7 +43,8 @@ def main():
         cache=False,
         project=str(project_root / "runs"),
         name="chess_corner_detector",
-        seed=0
+        seed=0,
+        deterministic=True
     )
 
 

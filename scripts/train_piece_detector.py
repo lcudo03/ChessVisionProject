@@ -14,31 +14,38 @@ def main():
         / "chess_pieces.yaml"
     )
 
+    if not dataset_yaml.exists():
+        raise FileNotFoundError(
+            f"Dataset YAML not found: {dataset_yaml}"
+        )
+
+    device = 0 if torch.cuda.is_available() else "cpu"
+
     print("Project root:", project_root)
     print("Dataset:", dataset_yaml)
-    print("Dataset exists:", dataset_yaml.exists())
-
     print("CUDA available:", torch.cuda.is_available())
+    print("Device:", device)
 
     if torch.cuda.is_available():
-        print("GPU:", torch.cuda.get_device_name(0))
-        device = 0
-    else:
-        print("Training on CPU")
-        device = "cpu"
+        print(
+            "GPU:",
+            torch.cuda.get_device_name(0)
+        )
 
-    model = YOLO("../src/piece_detection/yolo26n.pt")
+    model = YOLO("yolo26n.pt")
 
     model.train(
         data=str(dataset_yaml),
         epochs=50,
         imgsz=640,
         batch=8,
-        device=0,
+        device=device,
         workers=0,
         cache=False,
         project=str(project_root / "runs"),
-        name="chess_pieces_v2_withChessRedDataset"
+        name="chess_pieces_v2_withChessRedDataset",
+        seed=0,
+        deterministic=True
     )
 
 
