@@ -1,32 +1,55 @@
+# Virtual environment
 .venv/
+
+# IDE
 .idea/
 
+# Python
 __pycache__/
 *.pyc
 .pytest_cache/
 *.cache
 
+# Stockfish executable
 engine/*.exe
 
+# Raw and extracted datasets
 data/raw/
 data/extracted/
 
+# Piece dataset
 data/piece_dataset/images/
 data/piece_dataset/labels/
 
+# Corner dataset
 data/corner_dataset/yolo_corner_dataset/train/
 data/corner_dataset/yolo_corner_dataset/val/
 data/corner_dataset/yolo_corner_dataset/test/
 
+# Training runs
 runs/
 
+# Model weights - ignore all except final models
 *.pt
+!models/
+!models/corner_detector/
+!models/corner_detector/best.pt
+!models/piece_detector/
+!models/piece_detector/best.pt
+
+# Archives
 *.zip
 
+# Old files
 old/
 
-#Local debugging files
+# Local debugging files
 evaluation/corner_debug/
 evaluation/tmp/
 
+# Temporary notes
 notes/working_pipeline_1.txt
+
+# OS files
+.DS_Store
+Thumbs.db
