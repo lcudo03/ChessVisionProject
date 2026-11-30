@@ -87,8 +87,6 @@ def main():
         len(result.boxes)
     )
 
-    # Dla każdej klasy zostawiamy tylko
-    # detekcję z największym confidence.
     best_detections = {}
 
     for box in result.boxes:
@@ -236,8 +234,6 @@ def main():
             2
         )
 
-    # Jeżeli mamy wszystkie 4 narożniki,
-    # testujemy od razu homografię.
     if all(
         class_name in best_detections
         for class_name in required_classes

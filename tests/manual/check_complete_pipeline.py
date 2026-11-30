@@ -298,16 +298,6 @@ def main():
             f"center={detection['center']}"
         )
 
-    # Klasy corner datasetu odpowiadają:
-    #
-    # top_left     -> a8
-    # top_right    -> h8
-    # bottom_right -> h1
-    # bottom_left  -> a1
-    #
-    # Dzięki temu po homografii otrzymujemy
-    # standardową orientację szachową.
-
     corners = np.array(
         [
             best_corners[
