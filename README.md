@@ -84,7 +84,7 @@ ChessVisionProject/
 - `src/chess_engine` - chess search algorithms and Stockfish integration
 - `scripts` - dataset preparation, training and evaluation scripts
 - `evaluation` - results generated during system evaluation
-- `tests` - unit, integration and manual tests
+- `tests` - unit, integration and manual tests, including sample images in `tests/assets`
 - `models` - trained YOLO model weights
 - `data` - dataset configuration files
 
@@ -143,6 +143,37 @@ The corner detector identifies four chessboard corners:
 - `bottom_right`
 
 The piece detector recognizes 12 classes corresponding to six chess piece types for both colors.
+
+## Example test images
+
+Example chessboard images are available in:
+
+```text
+tests/assets/
+```
+
+These images can be used to quickly test the complete recognition pipeline without providing your own input image.
+
+Example:
+
+```bash
+python src/main.py --image tests/assets/chessboard_red2k.jpg
+```
+
+Other sample images available in the same directory can also be used:
+
+```bash
+python src/main.py --image tests/assets/chess_board.jpg
+```
+
+The sample images are intended for testing and demonstration of:
+
+- chessboard corner detection,
+- chess piece detection,
+- perspective transformation,
+- board reconstruction,
+- FEN generation,
+- chess position analysis.
 
 ## Stockfish
 
